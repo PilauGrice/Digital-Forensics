@@ -1,0 +1,66 @@
+services:
+  # 1. CyberChef: Web-based decoding and data manipulation.
+  cyberchef:
+    image: mpepping/cyberchef:latest
+    container_name: dfir_cyberchef
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - dfir_net
+
+  # 2. REMnux: Command-line toolkit for reverse-engineering and forensics.
+  remnux:
+    image: remnux/remnux-distro:noble
+    container_name: dfir_remnux
+    stdin_open: true 
+    tty: true        
+    volumes:
+      # Map Windows '01_Evidence' folder directly to the container's internal mount points
+      - ./01_Evidence:/evidence/gold_master:ro
+      - ./02_Cases:/evidence/cases
+      - ./03_Exports:/evidence/exports
+    networks:
+      - dfir_net
+
+  # 3. Code Server: Web-based IDE for script writing and hex viewing.
+  code-server:
+    image: lscr.io/linuxserver/code-server:latest
+    container_name: dfir_codeserver
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/London
+      - PASSWORD=forensics 
+      - SUDO_PASSWORD=forensics 
+    volumes:
+      - ./01_Evidence:/config/workspace/gold_master:ro
+      - ./02_Cases:/config/workspace/cases
+      - ./03_Exports:/config/workspace/exports
+    ports:
+      - "8443:8443"
+    restart: unless-stopped
+    networks:
+      - dfir_net
+
+  # 4. Autopsy: Graphical digital forensics platform.
+  autopsy:
+    image: digitalsleuth/autopsy:latest
+    container_name: dfir_autopsy
+    ports:
+      - "3333:22"
+    cap_add:
+      - SYS_ADMIN
+      - MKNOD
+    volumes:
+      - ./01_Evidence:/home/autopsy/files/gold_master:ro
+      - ./02_Cases:/home/autopsy/cases
+      - ./03_Exports:/home/autopsy/exports
+    environment:
+      - JAVA_TOOL_OPTIONS=-Dswing.aatext=true
+    networks:
+      - dfir_net
+
+networks:
+  dfir_net:
+    driver: bridge
